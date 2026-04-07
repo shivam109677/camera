@@ -21,10 +21,13 @@ export default function Dashboard({ userRole, onLogout }) {
   const [privacyMode, setPrivacyMode] = useState(false);
 
   useEffect(() => {
-    fetch(`${API_BASE}/cameras`)
+    const token = localStorage.getItem('token');
+    fetch(`${API_BASE}/cameras`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
       .then((r) => r.json())
       .then((d) => setCameras(d.cameras || []))
-      .catch(() => setCameras([{ id: 'main', name: 'Main Camera' }]));
+      .catch(() => setCameras([{ id: 'cam1', name: 'Camera 1' }]));
 
     fetch(`${API_BASE}/control-plane/status`, {
       headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
@@ -33,7 +36,6 @@ export default function Dashboard({ userRole, onLogout }) {
       .then(d => setPrivacyMode(d.privacy_mode))
       .catch(() => {});
 
-    const token = localStorage.getItem('token');
     if (token) {
       fetch(`${API_BASE}/alerts`, { headers: { Authorization: `Bearer ${token}` } })
         .then((r) => (r.ok ? r.json() : Promise.reject()))
@@ -254,7 +256,7 @@ export default function Dashboard({ userRole, onLogout }) {
                 }}
               >
                 <img
-                  src={`${API_BASE}/video/${cam.id}`}
+                  src={`${API_BASE}/video/${cam.id}?token=${localStorage.getItem('token')}`}
                   alt={cam.name}
                   style={{
                     width: '100%',
