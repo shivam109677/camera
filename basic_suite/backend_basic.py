@@ -96,6 +96,8 @@ def _annotate_frame(jpeg_bytes: bytes, cam_id: str) -> bytes:
             continue
         label = d.get("label", "?")
         conf = d.get("conf", 0.0)
+        if conf < 0.35:
+            continue
         x1 = int(box[0] * sx)
         y1 = int(box[1] * sy)
         x2 = int(box[2] * sx)
@@ -425,8 +427,16 @@ def entitlements(current_user: User = Depends(_require_perm("view_alerts"))):
 
 
 @app.get("/control-plane/status")
-def control_plane_status(current_user: User = Depends(_require_perm("view_alerts"))):
+async def control_plane_status(current_user: User = Depends(_require_perm("view_alerts"))):
     cams = _load_cameras()
+    # Read recording state from Redis
+    r_client = redis_async.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
+    is_rec = await r_client.get("RECORDING_ENABLED")
+    if is_rec is None:
+        await r_client.set("RECORDING_ENABLED", "1")
+        is_rec = "1"
+    await r_client.aclose()
+    
     return {
         "uptime_sec": int(time.time() - process_started_at),
         "redis_host": REDIS_HOST,
@@ -435,7 +445,25 @@ def control_plane_status(current_user: User = Depends(_require_perm("view_alerts
         "rbac_config": str(RBAC_CFG_PATH),
         "plans_config": str(PLANS_CFG_PATH),
         "privacy_mode": os.getenv("PRIVACY_MODE", "0") == "1",
+        "recording_enabled": is_rec == "1"
     }
+
+
+@app.post("/control-plane/recording")
+async def toggle_recording(
+    enabled: Optional[bool] = Query(None),
+    current_user: User = Depends(_require_perm("view_alerts"))
+):
+    r_client = redis_async.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
+    if enabled is None:
+        curr = await r_client.get("RECORDING_ENABLED")
+        new_val = "0" if curr == "1" else "1"
+    else:
+        new_val = "1" if enabled else "0"
+    
+    await r_client.set("RECORDING_ENABLED", new_val)
+    await r_client.aclose()
+    return {"status": "ok", "recording_enabled": new_val == "1"}
 
 
 @app.get("/control-plane/cameras")

@@ -81,6 +81,8 @@ def _draw_dets(frame: np.ndarray, cam_id: str) -> np.ndarray:
             continue
         label = d.get("label", "?")
         conf  = d.get("conf", 0.0)
+        if conf < 0.35:
+            continue
 
         x1 = int(box[0] * sx)
         y1 = int(box[1] * sy)
